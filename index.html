@@ -1,0 +1,994 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="打氣球">
+<meta name="theme-color" content="#fff4e0">
+<title>打氣球</title>
+<script src="/buddy.js"></script>
+<style>
+  /* 版面：首頁（開始按鈕 + 四個難度 + 貼紙簿）；遊戲頁 = 上方資訊列 + 一整塊畫布（夜市射氣球攤：遮雨棚、氣球牆、櫃台和軟木塞槍）。
+     和其他遊戲同一套明亮圖畫紙配色，刻意只做一種配色 */
+  :root {
+    --paper: #fff4e0;
+    --ink: #3a2e2a;
+    --dim: #8a7768;
+    --soft: #ffe3b8;
+    --edge: #f0c890;
+    --accent: #ff7a59;
+    --good: #2bb673;
+    --shadow: rgba(140, 80, 20, .18);
+    --font: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+    --num: "Arial Rounded MT Bold", "SF Pro Rounded", "PingFang TC", system-ui, sans-serif;
+    --emoji: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--paper); color: var(--ink); font-family: var(--font); overflow: hidden;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation;
+  }
+  [hidden] { display: none !important; }
+  button { font-family: inherit; color: inherit; cursor: pointer; border: none; padding: 0; background: none; }
+  button:focus-visible, a:focus-visible { outline: 4px solid var(--accent); outline-offset: 3px; }
+  .btn {
+    width: 56px; height: 56px; border-radius: 18px; background: var(--soft); display: grid; place-items: center; flex: none;
+    box-shadow: 0 4px 0 var(--edge); transition: transform .08s; color: var(--ink); text-decoration: none;
+  }
+  .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--edge); }
+  .btn.on { background: var(--accent); color: #fff; box-shadow: 0 4px 0 #d85a3c; }
+  .btn svg { width: 30px; height: 30px; }
+  .hub {
+    display: inline-flex; align-items: center; gap: 6px; height: 52px; padding: 0 18px 0 12px; border-radius: 18px;
+    background: var(--soft); color: var(--ink); text-decoration: none; font-weight: 800; font-size: 18px; box-shadow: 0 4px 0 var(--edge);
+  }
+  .hub svg { width: 24px; height: 24px; }
+
+  /* ---------- 首頁 ---------- */
+  #home {
+    height: 100%; overflow-y: auto;
+    padding-block: max(20px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-bottom));
+    padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right));
+  }
+  .wrap { max-width: 920px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .top .toggles { display: flex; gap: 10px; }
+  .home-head { text-align: center; }
+  .home-head h1 { margin: 0; font-size: clamp(40px, 8vw, 66px); font-weight: 800; letter-spacing: .1em; }
+  .home-head h1 span:nth-child(1) { color: #ff4d4d; } .home-head h1 span:nth-child(2) { color: #3a7bff; } .home-head h1 span:nth-child(3) { color: #ffa62b; }
+  .home-head p { margin: 4px 0 0; font-size: 18px; color: var(--dim); }
+  .home-art { display: block; width: min(100%, 380px); margin: 0 auto; border-radius: 22px; }
+  .start {
+    align-self: center; display: inline-flex; align-items: center; gap: 14px; height: 84px; padding: 0 40px 0 26px; border-radius: 30px;
+    background: var(--accent); color: #fff; font-size: 32px; font-weight: 800; box-shadow: 0 7px 0 #d85a3c, 0 12px 26px var(--shadow);
+    transition: transform .08s;
+  }
+  .start:active { transform: translateY(5px); box-shadow: 0 2px 0 #d85a3c; }
+  .start svg { width: 52px; height: 52px; }
+  .levels { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @media (min-width: 1000px) { .levels { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  @media (max-width: 480px) { .levels { grid-template-columns: 1fr; } }
+  .level {
+    background: #fff; border-radius: 24px; padding: 14px 16px; display: flex; align-items: center; gap: 12px; text-align: left;
+    box-shadow: 0 6px 0 var(--soft), 0 10px 22px var(--shadow); transition: transform .08s;
+  }
+  .level:active { transform: translateY(4px); }
+  .level.cur { outline: 5px solid var(--accent); }
+  .level .no { flex: none; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; font: 800 28px/1 var(--num); color: #fff; }
+  .level b { display: block; font-size: 21px; }
+  .level small { display: block; font-size: 14px; color: var(--dim); margin-top: 2px; line-height: 1.4; }
+  .note { text-align: center; font-size: 14px; color: var(--dim); margin: 0; line-height: 1.7; }
+  .buddy-slot { display: flex; justify-content: center; margin-top: 12px; min-height: 52px; }
+
+  /* 貼紙簿 */
+  .album { background: #fff; border-radius: 28px; padding: 16px 18px 20px; box-shadow: 0 6px 0 var(--soft), 0 10px 22px var(--shadow); }
+  .album h2 { margin: 0 0 12px; font-size: 22px; display: flex; justify-content: space-between; align-items: baseline; }
+  .album h2 small { font: 800 18px/1 var(--num); color: var(--dim); }
+  .stickers { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 10px; }
+  .sticker { position: relative; aspect-ratio: 1; border-radius: 20px; display: grid; place-items: center; font: 38px/1 var(--emoji); background: #fff4e0; }
+  .sticker.have { background: #fff; box-shadow: 0 0 0 4px #fff, 0 3px 10px var(--shadow); transform: rotate(var(--tilt, 0deg)); }
+  .sticker.none { color: #e8d6bd; font: 800 30px/1 var(--num); }
+  .sticker b { position: absolute; right: -4px; bottom: -4px; background: var(--accent); color: #fff; font: 800 13px/22px var(--num); min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px; }
+
+  /* ---------- 遊戲頁 ---------- */
+  #game {
+    height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 10px;
+    padding-block: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-bottom));
+    padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right));
+  }
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .bar .mid { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; background: #fff; padding: 8px 14px; border-radius: 999px; box-shadow: 0 4px 0 var(--soft);
+          font: 800 20px/1 var(--num); white-space: nowrap; }
+  .chip svg { width: 28px; height: 30px; }
+  .chip.task { font-family: var(--font); font-size: 17px; }
+  .chip.task.done { background: #dff6e8; }
+  #stall { position: relative; min-height: 0; }
+  #stall canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+
+  .overlay { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(255, 244, 224, .86); z-index: 20; padding: 20px; overflow-y: auto; }
+  .result { background: #fff; border-radius: 32px; padding: 24px 26px; text-align: center; box-shadow: 0 14px 40px var(--shadow); max-width: 560px; width: 100%;
+            animation: pop .5s cubic-bezier(.2, 1.6, .4, 1); display: flex; flex-direction: column; gap: 14px; align-items: center; }
+  .result h2 { margin: 0; font-size: clamp(32px, 6vw, 48px); color: #ff6b6b; }
+  .result h3 { margin: 4px 0 0; font-size: 26px; }
+  .result .best { font-size: 18px; color: var(--dim); font-weight: 700; }
+  .caught { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; min-height: 54px; }
+  .caught .f { width: 38px; height: 54px; position: relative; transition: transform .2s; }
+  .caught .f.lit { transform: scale(1.3); }
+  .caught .f b { position: absolute; right: -6px; top: -6px; background: var(--good); color: #fff; font: 800 14px/22px var(--num); width: 22px; height: 22px; border-radius: 50%; }
+  .shelf { display: flex; gap: 14px; justify-content: center; padding: 14px 10px 18px; background: linear-gradient(#fff 0 78%, #e9bd85 78% 100%); border-radius: 18px; }
+  .prize { width: 92px; height: 92px; border-radius: 26px; background: #fff; display: grid; place-items: center; font: 54px/1 var(--emoji);
+           box-shadow: 0 0 0 5px #fff, 0 6px 16px var(--shadow); transition: transform .15s; animation: bob 1.6s ease-in-out infinite; }
+  .prize:nth-child(2) { animation-delay: .3s; } .prize:nth-child(3) { animation-delay: .6s; }
+  .prize:active { transform: scale(.92); }
+  .prize.picked { animation: picked .6s cubic-bezier(.2, 1.6, .4, 1) forwards; outline: 5px solid var(--accent); }
+  .prize.gone { opacity: .25; animation: none; }
+  @keyframes bob { 50% { transform: translateY(-6px) rotate(-3deg); } }
+  @keyframes picked { 50% { transform: scale(1.35) rotate(8deg); } to { transform: scale(1.15); } }
+  .result .row { display: flex; gap: 18px; }
+  .result .row .btn { width: 92px; height: 92px; border-radius: 28px; }
+  .result .row .btn svg { width: 50px; height: 50px; }
+  .toast { position: fixed; left: 50%; top: 18%; transform: translateX(-50%); z-index: 25; background: #fff; border-radius: 24px; padding: 14px 26px;
+           font-size: clamp(24px, 4vw, 34px); font-weight: 800; box-shadow: 0 10px 30px var(--shadow); animation: toastpop .4s cubic-bezier(.2, 1.6, .4, 1); pointer-events: none; }
+  #fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 30; }
+  @keyframes pop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  @keyframes toastpop { from { transform: translateX(-50%) scale(.4); opacity: 0; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+  @media (max-width: 480px) { .btn { width: 48px; height: 48px; } .chip { font-size: 17px; padding: 6px 10px; } .chip.task { font-size: 14px; } .prize { width: 78px; height: 78px; font-size: 44px; } }
+</style>
+</head>
+<body>
+
+<section id="home">
+  <div class="wrap">
+    <div class="top">
+      <a class="hub" href="/" aria-label="回遊戲目錄"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2.5"/><rect x="13" y="3" width="8" height="8" rx="2.5"/><rect x="3" y="13" width="8" height="8" rx="2.5"/><rect x="13" y="13" width="8" height="8" rx="2.5"/></svg><span>遊戲目錄</span></a>
+      <div class="toggles">
+        <button class="btn" id="bMusic" aria-label="背景音樂開關"></button>
+        <button class="btn" id="bVoice" aria-label="說話開關"></button>
+      </div>
+    </div>
+    <header class="home-head">
+      <h1><span>打</span><span>氣</span><span>球</span></h1>
+      <p>夜市射氣球：用軟木塞槍把氣球打破，換獎品！</p>
+      <div class="buddy-slot" data-buddy></div>
+    </header>
+    <canvas class="home-art" id="homeArt" width="720" height="360" aria-hidden="true"></canvas>
+    <button class="start" id="bStart">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><ellipse cx="24" cy="20" rx="13" ry="15" fill="#fff"/><path d="M24 35l-3 4h6z M24 39q4 4 0 8" fill="#fff" stroke="#fff" stroke-width="2"/></svg>
+      <span>開始打</span>
+    </button>
+    <div class="levels" id="levels"></div>
+    <section class="album" aria-label="貼紙簿">
+      <h2>貼紙簿 <small id="albumCount">0 / 16</small></h2>
+      <div class="stickers" id="stickers"></div>
+    </section>
+    <p class="note">打得很好（8 成以上）會自動變難一點；家長也可以直接點難度。<br>每打破 2 個氣球得 1 顆星星，金色氣球多送 1 顆；打完還可以挑一張貼紙。</p>
+  </div>
+</section>
+
+<section id="game" hidden>
+  <div class="bar">
+    <button class="btn" id="bHome" aria-label="回打氣球首頁">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 3l9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg>
+    </button>
+    <div class="mid">
+      <div class="chip" aria-label="剩下的軟木塞"><svg viewBox="0 0 28 30" aria-hidden="true"><path d="M7 6h14l-2 20H9z" fill="#e8c38a" stroke="#3a2e2a" stroke-width="2.5" stroke-linejoin="round"/><ellipse cx="14" cy="6" rx="7" ry="2.6" fill="#f3d9ae" stroke="#3a2e2a" stroke-width="2.5"/></svg><span id="corks">10</span></div>
+      <div class="chip" aria-label="打破幾個"><svg viewBox="0 0 28 40" aria-hidden="true" id="countIcon"></svg><span id="count">0</span></div>
+      <div class="chip task" id="taskChip" hidden></div>
+    </div>
+    <button class="btn" id="bAgain" aria-label="再說一次">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>
+    </button>
+  </div>
+  <div id="stall"><canvas id="cv"></canvas></div>
+</section>
+
+<div class="overlay" id="result" hidden>
+  <div class="result">
+    <h2 id="resTitle">打破 0 個！</h2>
+    <div class="caught" id="caught"></div>
+    <div class="best" id="resBest"></div>
+    <div id="prizeBox" hidden>
+      <h3>選一個獎品！</h3>
+      <div class="shelf" id="shelf"></div>
+    </div>
+    <div class="row" id="resRow">
+      <button class="btn on" id="bReplay" aria-label="再玩一次">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
+      </button>
+      <button class="btn" id="bBack" aria-label="回打氣球首頁">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 3l9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg>
+      </button>
+    </div>
+  </div>
+</div>
+<canvas id="fx"></canvas>
+
+<script>
+"use strict";
+const L = "#3a2e2a", TAU = Math.PI * 2;
+const NUMW = ["零", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十", "十一", "十二", "十三", "十四", "十五", "十六", "十七", "十八", "十九", "二十"];
+
+/* ===== 難度 =====
+ * slots：牆上幾個位置；n：放幾個氣球；corks：幾顆軟木塞；aim：按住瞄準、放開發射；
+ * task：要打指定顏色；numbers：氣球上有數字，要照順序打；move：氣球會左右飄（每秒移動牆寬的幾分之幾）；special：有金色氣球和咕咕氣球 */
+const LEVELS = [
+  { no: 1, name: "大氣球牆", desc: "點氣球就打得到", color: "#ff6b6b", slots: 12, n: 12, corks: 10, aim: false, task: false, numbers: false, move: 0, special: true },
+  { no: 2, name: "找顏色", desc: "打指定顏色的氣球", color: "#3a7bff", slots: 20, n: 20, corks: 10, aim: false, task: true, numbers: false, move: 0, special: false },
+  { no: 3, name: "數字氣球", desc: "照 1、2、3… 的順序打", color: "#2bb673", slots: 12, n: 8, corks: 8, aim: false, task: false, numbers: true, move: 0, special: false },
+  { no: 4, name: "會動的牆", desc: "按住瞄準、放開發射", color: "#a066e8", slots: 15, n: 15, corks: 10, aim: true, task: false, numbers: false, move: 0.07, special: true },
+];
+const COLORS = [
+  { id: "red", name: "紅色", c: "#ff4d4d" },
+  { id: "blue", name: "藍色", c: "#3a7bff" },
+  { id: "yellow", name: "黃色", c: "#ffd93d" },
+  { id: "green", name: "綠色", c: "#2bb673" },
+  { id: "purple", name: "紫色", c: "#a066e8" },
+  { id: "orange", name: "橘色", c: "#ff9f1c" },
+  { id: "pink", name: "粉紅色", c: "#ff8fb8" },
+];
+const GOLD = { id: "gold", name: "金色", c: "#ffcf3a" };
+const CHICKC = { id: "chick", name: "咕咕", c: "#bfe6ff" };
+/* 夜市獎品：貼紙 */
+const STICKERS = [
+  ["bear", "🧸", "小熊"], ["dino", "🦖", "恐龍"], ["rocket", "🚀", "火箭"], ["rainbow", "🌈", "彩虹"],
+  ["icecream", "🍦", "冰淇淋"], ["car", "🚗", "汽車"], ["cat", "🐱", "貓咪"], ["dog", "🐶", "小狗"],
+  ["bunny", "🐰", "兔子"], ["unicorn", "🦄", "獨角獸"], ["berry", "🍓", "草莓"], ["sunflower", "🌻", "向日葵"],
+  ["whale", "🐳", "鯨魚"], ["butterfly", "🦋", "蝴蝶"], ["donut", "🍩", "甜甜圈"], ["octopus", "🐙", "章魚"],
+].map(([id, e, name]) => ({ id, e, name }));
+
+/* ===== 存檔 ===== */
+const KEY = "balloon-v1";
+let store = { stars: 0, level: 1, best: {}, voice: true, music: false, stickers: {} };
+try { Object.assign(store, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { /* 重新開始 */ }
+store.best = store.best || {};
+store.stickers = store.stickers || {};
+store.level = Math.min(LEVELS.length, Math.max(1, store.level | 0 || 1));
+function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* 存不了也能玩 */ } }
+const lv = () => LEVELS[store.level - 1];
+
+/* ===== 聲音 ===== */
+let ac = null, noiseBuf = null;
+function audio() {
+  try {
+    if (!ac) {
+      ac = new (window.AudioContext || window.webkitAudioContext)();
+      noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+      const d = noiseBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    if (ac.state === "suspended") ac.resume();
+  } catch (e) { ac = null; }
+  return ac;
+}
+function tone(notes, type = "sine") {
+  const a = audio();
+  if (!a) return;
+  let t = a.currentTime + 0.01;
+  for (const [f0, f1, dur, vol, gap] of notes) {
+    if (vol > 0) {
+      const o = a.createOscillator(), g = a.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(f0, t);
+      o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol, t + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      o.connect(g).connect(a.destination);
+      o.start(t); o.stop(t + dur + 0.02);
+    }
+    t += gap != null ? gap : dur * 0.85;
+  }
+}
+function noise(dur, vol, type, f) {
+  const a = audio();
+  if (!a) return;
+  const s = a.createBufferSource(), g = a.createGain(), flt = a.createBiquadFilter();
+  s.buffer = noiseBuf;
+  flt.type = type; flt.frequency.value = f;
+  const t = a.currentTime + 0.01;
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  s.connect(flt).connect(g).connect(a.destination);
+  s.start(t, Math.random() * 0.4); s.stop(t + dur + 0.02);
+}
+const sShoot = () => { noise(0.05, 0.3, "bandpass", 1600); tone([[900, 320, 0.08, 0.2]]); };              // 軟木塞「啵」
+const sPop = () => { noise(0.16, 0.45, "highpass", 900); tone([[220, 60, 0.12, 0.25]]); };                // 氣球「砰」
+const sGold = () => { sPop(); tone([[1047, 1047, 0.08, 0.12], [1319, 1319, 0.08, 0.12], [1568, 1568, 0.08, 0.12], [2093, 2093, 0.2, 0.12]]); };
+const sBounce = () => tone([[700, 380, 0.12, 0.14]], "triangle");                                         // 彈開
+const sThud = () => { noise(0.08, 0.18, "lowpass", 500); tone([[180, 100, 0.08, 0.1]]); };               // 打到木板
+const sChick = () => { if (window.Buddy) Buddy.chirp(); else tone([[2400, 3400, 0.07, 0.12], [2500, 3600, 0.09, 0.12]]); };
+const sTap = () => tone([[660, 880, 0.07, 0.12]]);
+const sCount = n => tone([[600 + n * 50, 600 + n * 50, 0.12, 0.16]]);
+const sGood = () => tone([[523, 523, 0.12, 0.2], [659, 659, 0.12, 0.2], [784, 784, 0.12, 0.2], [1047, 1047, 0.3, 0.22]]);
+function say(text) {
+  if (!store.voice || !("speechSynthesis" in window)) return;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "zh-TW"; u.rate = 0.95; u.pitch = 1.15;
+    const vs = speechSynthesis.getVoices();
+    const v = vs.find(v => /zh[-_]TW/i.test(v.lang)) || vs.find(v => /^zh/i.test(v.lang));
+    if (v) u.voice = v;
+    speechSynthesis.speak(u);
+  } catch (e) { /* 不支援就算了 */ }
+}
+/* 夜市背景音樂（預設關閉） */
+const MELODY = [523, 659, 784, 659, 880, 784, 659, 0, 587, 698, 880, 698, 784, 659, 523, 0];
+let musicTimer = 0, musicStep = 0;
+function setMusic(on) {
+  clearInterval(musicTimer);
+  musicTimer = 0;
+  if (!on) return;
+  musicTimer = setInterval(() => { const f = MELODY[musicStep++ % MELODY.length]; if (f && !document.hidden) tone([[f, f, 0.22, 0.035]], "triangle"); }, 260);
+}
+
+/* ===== 小工具 ===== */
+const $ = id => document.getElementById(id);
+const rnd = (a, b) => a + Math.random() * (b - a);
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+let speech = "";
+function talk(text) { speech = text; say(text); }
+function toast(text, ms = 1600) {
+  const t = el("div", "toast");
+  t.textContent = text;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), ms);
+}
+function roundRect(g, x, y, w, h, r) {
+  g.beginPath();
+  g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+}
+
+/* 小氣球圖（資訊列、結果用） */
+function balloonSvg(c, num) {
+  return `<path d="M14 31q-3 4 0 8" fill="none" stroke="${L}" stroke-width="1.6"/><path d="M14 29l-3 3h6z" fill="${c}" stroke="${L}" stroke-width="1.6" stroke-linejoin="round"/>` +
+    `<ellipse cx="14" cy="16" rx="11" ry="13" fill="${c}" stroke="${L}" stroke-width="2.2"/><ellipse cx="10" cy="10" rx="2.2" ry="4" fill="#fff" opacity=".55" transform="rotate(-25 10 10)"/>` +
+    (num ? `<text x="14" y="21" text-anchor="middle" font-size="14" font-weight="800" font-family="Arial Rounded MT Bold, Arial" fill="#fff" stroke="${L}" stroke-width=".8">${num}</text>` : "");
+}
+
+/* ===== 咕咕（用小雞好朋友現在穿的衣服） ===== */
+let chickImg = null;
+function makeChick() {
+  if (!window.Buddy || !Buddy.chickSvg) return;
+  try {
+    const s = Buddy.chickSvg().replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" ');
+    const img = new Image();
+    img.onload = () => { chickImg = img; };
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(s);
+  } catch (e) { chickImg = null; }
+}
+function drawChick(g, x, y, size) {      // size：小雞身體寬
+  if (chickImg) { const k = size / 136; g.drawImage(chickImg, x - 110 * k, y - 132 * k, 220 * k, 216 * k); return; }
+  g.fillStyle = "#ffd93d"; g.strokeStyle = L; g.lineWidth = 2;
+  g.beginPath(); g.ellipse(x, y, size / 2, size * 0.47, 0, 0, TAU); g.fill(); g.stroke();
+  g.fillStyle = L;
+  for (const s of [-1, 1]) { g.beginPath(); g.arc(x + s * size * 0.16, y - size * 0.08, size * 0.05, 0, TAU); g.fill(); }
+  g.fillStyle = "#ff9f1c";
+  g.beginPath(); g.moveTo(x - size * 0.08, y + size * 0.02); g.lineTo(x + size * 0.08, y + size * 0.02); g.lineTo(x, y + size * 0.12); g.closePath(); g.fill();
+}
+
+/* ===== 畫氣球（中心 x,y，半徑 r） ===== */
+function drawBalloon(g, b, x, y, r, now) {
+  const c = b.col.c, lw = Math.max(2, r * 0.07);
+  g.save();
+  g.translate(x, y);
+  if (b.shake > 0) g.rotate(Math.sin(b.shake * 50) * 0.18);
+  g.strokeStyle = L; g.lineJoin = "round"; g.lineCap = "round";
+  // 線
+  g.lineWidth = Math.max(1.5, lw * 0.5);
+  g.beginPath(); g.moveTo(0, r * 1.22); g.quadraticCurveTo(r * 0.25, r * 1.5, 0, r * 1.85); g.stroke();
+  // 打結的地方
+  g.fillStyle = c; g.lineWidth = lw * 0.7;
+  g.beginPath(); g.moveTo(0, r * 1.1); g.lineTo(-r * 0.14, r * 1.27); g.lineTo(r * 0.14, r * 1.27); g.closePath(); g.fill(); g.stroke();
+  // 咕咕在透明氣球裡
+  if (b.chick) drawChick(g, 0, r * 0.08, r * 1.15);
+  g.globalAlpha = b.chick ? 0.45 : 1;
+  g.fillStyle = c;
+  g.beginPath(); g.ellipse(0, 0, r, r * 1.15, 0, 0, TAU); g.fill();
+  g.globalAlpha = 1;
+  g.lineWidth = lw;
+  g.beginPath(); g.ellipse(0, 0, r, r * 1.15, 0, 0, TAU); g.stroke();
+  // 亮光
+  g.fillStyle = "rgba(255,255,255,.55)";
+  g.beginPath(); g.ellipse(-r * 0.4, -r * 0.5, r * 0.15, r * 0.3, -0.45, 0, TAU); g.fill();
+  if (b.num) {
+    g.font = `800 ${Math.round(r * 1.05)}px "Arial Rounded MT Bold", "PingFang TC", sans-serif`;
+    g.textAlign = "center"; g.textBaseline = "middle";
+    g.lineWidth = Math.max(3, r * 0.12); g.strokeStyle = L;
+    g.strokeText(String(b.num), 0, r * 0.08);
+    g.fillStyle = "#fff"; g.fillText(String(b.num), 0, r * 0.08);
+  }
+  if (b.gold) {             // 金色氣球亮晶晶
+    g.globalAlpha = 0.5 + 0.5 * Math.sin(now / 150);
+    g.fillStyle = "#fff";
+    g.beginPath();
+    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, rr = i % 2 ? r * 0.05 : r * 0.2; g.lineTo(r * 0.45 + Math.cos(a) * rr, -r * 0.55 + Math.sin(a) * rr); }
+    g.fill();
+  }
+  g.restore();
+}
+
+/* ===== 軟木塞槍（槍的支點 px,py，朝 angle，長 len） ===== */
+function drawGun(g, px, py, angle, len, kick, loaded) {
+  g.save();
+  g.translate(px, py);
+  g.rotate(angle);
+  g.translate(-kick * len * 0.12, 0);
+  const lw = Math.max(2, len * 0.025);
+  g.strokeStyle = L; g.lineWidth = lw; g.lineJoin = "round";
+  // 握把（朝槍的下方）
+  g.fillStyle = "#b8763e";
+  g.beginPath(); g.moveTo(-len * 0.1, len * 0.06); g.lineTo(-len * 0.02, len * 0.06); g.lineTo(-len * 0.08, len * 0.3); g.lineTo(-len * 0.2, len * 0.28); g.closePath(); g.fill(); g.stroke();
+  // 槍托
+  g.fillStyle = "#c98a4b";
+  roundRect(g, -len * 0.38, -len * 0.08, len * 0.46, len * 0.16, len * 0.06); g.fill(); g.stroke();
+  // 槍管
+  g.fillStyle = "#ff6b6b";
+  roundRect(g, len * 0.02, -len * 0.06, len * 0.72, len * 0.12, len * 0.05); g.fill(); g.stroke();
+  g.fillStyle = "#ffd93d";
+  g.fillRect(len * 0.2, -len * 0.06 + lw / 2, len * 0.06, len * 0.12 - lw); g.fillRect(len * 0.44, -len * 0.06 + lw / 2, len * 0.06, len * 0.12 - lw);
+  // 槍口
+  g.fillStyle = "#3a7bff";
+  roundRect(g, len * 0.7, -len * 0.08, len * 0.1, len * 0.16, len * 0.03); g.fill(); g.stroke();
+  // 裝好的軟木塞
+  if (loaded) {
+    g.fillStyle = "#e8c38a";
+    roundRect(g, len * 0.79, -len * 0.05, len * 0.08, len * 0.1, len * 0.02); g.fill(); g.stroke();
+  }
+  g.restore();
+}
+function drawCork(g, x, y, s, rot) {
+  g.save();
+  g.translate(x, y); g.rotate(rot);
+  g.fillStyle = "#e8c38a"; g.strokeStyle = L; g.lineWidth = Math.max(1.5, s * 0.15);
+  roundRect(g, -s * 0.6, -s * 0.45, s * 1.2, s * 0.9, s * 0.2); g.fill(); g.stroke();
+  g.restore();
+}
+
+/* ===== 遊戲狀態 ===== */
+const cv = $("cv"), ctx = cv.getContext("2d");
+let W = 0, H = 0, DPR = 1, R = 30;
+let board = null, gun = null, grid = null;
+let balloons = [], corks = 0, shots = [], drops = [], pops = [], flyers = [], aimPt = null, aimPtr = null;
+let hits = 0, good = 0, golds = 0, popped = [], task = null, nextNum = 1, playing = false, ending = false, lastT = 0, told = {};
+
+function layout() {
+  const r = $("stall").getBoundingClientRect();
+  W = r.width; H = r.height;
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  const aw = Math.min(H * 0.11, 64), counter = Math.min(H * 0.2, 120);
+  board = { x: 10, y: aw + 4, w: W - 20, h: H - aw - counter - 4 };
+  gun = { x: W / 2, y: H - counter * 0.42, len: Math.min(W * 0.3, counter * 1.25, 190), angle: gun ? gun.angle : -Math.PI / 2, kick: 0 };
+  const Lv = lv();
+  // 找最能把氣球放大的排法
+  let best = null;
+  const rowsOpt = Lv.move ? [3] : null;
+  for (let cols = 2; cols <= 7; cols++) {
+    const rows = rowsOpt ? rowsOpt[0] : Math.ceil(Lv.slots / cols);
+    if (rowsOpt && cols !== Lv.slots / 3) continue;
+    const rr = Math.min(board.w / cols * 0.34, board.h / rows * 0.27);
+    if (!best || rr > best.r) best = { cols, rows, r: rr };
+  }
+  grid = best;
+  R = best.r;
+}
+addEventListener("resize", () => { if (playing) layout(); });
+
+function balloonPos(b, now) {
+  const cw = board.w / grid.cols, ch = board.h / grid.rows;
+  const bob = Math.sin(now / 600 + b.phase) * R * 0.06;
+  if (lv().move) {
+    const span = board.w + R * 3;
+    const u = ((b.u % 1) + 1) % 1;
+    return [board.x - R * 1.5 + u * span, board.y + (b.row + 0.5) * ch - R * 0.3 + bob];
+  }
+  return [board.x + (b.gx + 0.5) * cw, board.y + (b.row + 0.5) * ch - R * 0.3 + bob];
+}
+
+function newRound() {
+  const Lv = lv();
+  layout();
+  balloons = [];
+  const slots = shuffle(Array.from({ length: Lv.slots }, (_, i) => i)).slice(0, Lv.n);
+  // 找顏色：紅藍黃綠一樣多，位置打散；其他難度隨便挑顏色
+  const colors = Lv.task ? shuffle(slots.map((_, i) => COLORS[i % 4])) : slots.map(() => pick(COLORS));
+  slots.forEach((s, i) => {
+    // gx／row：在牆上的第幾欄、第幾排；col：氣球的顏色
+    const b = { gx: s % grid.cols, row: Math.floor(s / grid.cols), col: colors[i], alive: true, shake: 0, phase: Math.random() * TAU, num: 0, gold: false, chick: false, u: 0 };
+    if (Lv.move) b.u = (b.gx + (b.row % 2 ? 0.5 : 0)) / grid.cols;
+    balloons.push(b);
+  });
+  if (Lv.numbers) shuffle(balloons.slice()).forEach((b, i) => { b.num = i + 1; });
+  if (Lv.special) {
+    const pool = shuffle(balloons.slice());
+    pool[0].gold = true; pool[0].col = GOLD;
+    pool[1].chick = true; pool[1].col = CHICKC;
+  }
+  corks = Lv.corks;
+  shots = []; drops = []; pops = []; flyers = []; aimPt = null; aimPtr = null;
+  hits = 0; good = 0; golds = 0; popped = []; nextNum = 1; ending = false; told = {};
+  task = null;
+  if (Lv.task) newTask();
+  renderBar();
+  playing = true;
+  if (Lv.task) talk(`打氣球囉！打${NUMW[task.need]}個${task.colr.name}的氣球`);
+  else if (Lv.numbers) talk("打氣球囉！照順序打，從一開始");
+  else if (Lv.aim) talk("打氣球囉！氣球會動喔。按住瞄準，放開就發射");
+  else talk("打氣球囉！點一個氣球，就會發射");
+}
+function newTask() {
+  const alive = balloons.filter(b => b.alive);
+  const avail = COLORS.slice(0, 4).filter(c => alive.some(b => b.col === c));
+  const others = avail.filter(c => !task || c !== task.colr);       // 盡量換一個顏色
+  const colorsLeft = others.length ? others : avail;
+  if (!colorsLeft.length) { task = null; return; }
+  const colr = pick(colorsLeft), have = alive.filter(b => b.col === colr).length;
+  task = { colr, need: Math.min(have, pick([2, 3])), got: 0, done: 0 + (task ? task.done : 0) };
+}
+function renderBar() {
+  $("corks").textContent = corks;
+  $("count").textContent = hits;
+  const tc = $("taskChip");
+  if (task) {
+    tc.hidden = false;
+    tc.innerHTML = `<span>打 ${task.need} 個</span><svg viewBox="0 0 28 40" aria-hidden="true">${balloonSvg(task.colr.c)}</svg><span>${Math.min(task.got, task.need)}/${task.need}</span>`;
+  } else if (lv().numbers) {
+    tc.hidden = false;
+    tc.innerHTML = nextNum <= lv().n ? `<span>下一個</span><svg viewBox="0 0 28 40" aria-hidden="true">${balloonSvg("#2bb673", nextNum)}</svg>` : `<span>全部打完了！</span>`;
+  } else tc.hidden = true;
+}
+
+/* ===== 射擊 ===== */
+function point(e) { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+const muzzle = () => [gun.x + Math.cos(gun.angle) * gun.len * 0.85, gun.y + Math.sin(gun.angle) * gun.len * 0.85];
+function aimAt(x, y) { gun.angle = Math.max(-Math.PI + 0.2, Math.min(-0.2, Math.atan2(y - gun.y, x - gun.x))); }
+function fire(x, y, target) {
+  aimAt(x, y);
+  const [mx, my] = muzzle();
+  corks--;
+  shots.push({ x0: mx, y0: my, x1: x, y1: y, t: 0, dur: 0.12 + Math.hypot(x - mx, y - my) / 2600, target });
+  gun.kick = 1;
+  sShoot();
+  renderBar();
+}
+cv.addEventListener("pointerdown", e => {
+  if (!playing || ending) return;
+  e.preventDefault();
+  audio();
+  const [x, y] = point(e);
+  const Lv = lv();
+  if (corks <= 0) return;
+  if (Lv.aim) {                       // 按住瞄準
+    if (aimPtr != null) return;
+    aimPtr = e.pointerId; aimPt = [x, Math.min(y, board.y + board.h)];
+    aimAt(...aimPt);
+    try { cv.setPointerCapture(e.pointerId); } catch (err) { /* 照樣能用 */ }
+    return;
+  }
+  if (shots.length) return;           // 一次飛一顆
+  // 點哪個打哪個：找最近的氣球，範圍放寬
+  let best = null, bd = Infinity;
+  const now = performance.now();
+  for (const b of balloons) {
+    if (!b.alive) continue;
+    const [bx, by] = balloonPos(b, now), d = Math.hypot(bx - x, (by - y) / 1.15);
+    if (d < bd) { bd = d; best = b; }
+  }
+  if (!best || bd > R * 2.2) return;
+  const [bx, by] = balloonPos(best, now);
+  fire(bx, by, best);
+});
+cv.addEventListener("pointermove", e => {
+  if (e.pointerId !== aimPtr) return;
+  e.preventDefault();
+  const [x, y] = point(e);
+  aimPt = [x, Math.min(y, board.y + board.h)];
+  aimAt(...aimPt);
+});
+function release(e) {
+  if (e.pointerId !== aimPtr) return;
+  aimPtr = null;
+  if (aimPt && playing && !ending && corks > 0) fire(aimPt[0], aimPt[1], null);
+  aimPt = null;
+}
+cv.addEventListener("pointerup", release);
+cv.addEventListener("pointercancel", e => { if (e.pointerId === aimPtr) { aimPtr = null; aimPt = null; } });
+
+function land(s, now) {
+  const Lv = lv();
+  let b = s.target;
+  if (!b) {                           // 瞄準模式：看看打到哪一個
+    let bd = Infinity;
+    for (const o of balloons) {
+      if (!o.alive) continue;
+      const [ox, oy] = balloonPos(o, now), d = Math.hypot((ox - s.x1) / R, (oy - s.y1) / (R * 1.15));
+      if (d < 1.15 && d < bd) { bd = d; b = o; }
+    }
+  }
+  if (!b || !b.alive) {               // 沒打到：軟木塞掉下來
+    sThud();
+    drops.push({ x: s.x1, y: s.y1, vx: rnd(-60, 60), vy: -120, rot: 0, vr: rnd(-8, 8) });
+    if (!told.miss && Lv.aim) { told.miss = true; say("差一點點！"); }
+    return;
+  }
+  if (Lv.numbers && b.num !== nextNum) {   // 數字不對：彈開，軟木塞還給你
+    sBounce();
+    b.shake = 0.45;
+    corks++;
+    drops.push({ x: s.x1, y: s.y1, vx: rnd(-80, 80), vy: -160, rot: 0, vr: rnd(-8, 8) });
+    talk(`這是${NUMW[b.num]}，要先打${NUMW[nextNum]}喔`);
+    renderBar();
+    return;
+  }
+  popBalloon(b, now);
+}
+function popBalloon(b, now) {
+  const Lv = lv();
+  const [x, y] = balloonPos(b, now);
+  b.alive = false;
+  hits++;
+  popped.push(b);
+  pops.push({ x, y, c: b.col.c, t: 0 });
+  const rect = cv.getBoundingClientRect();
+  burst(rect.left + x, rect.top + y, b.gold ? 28 : 14, b.gold ? null : b.col.c);
+  let counted = true;
+  if (b.chick) {
+    sPop(); setTimeout(sChick, 120);
+    flyers.push({ x, y, t: 0 });
+    say("咕咕！謝謝你救我出來");
+  } else if (b.gold) {
+    golds++;
+    sGold();
+    say("金色氣球！");
+  } else {
+    sPop();
+    if (Lv.task) {
+      if (b.col === task.colr) {
+        task.got++;
+        if (task.got >= task.need) {
+          task.done++;
+          setTimeout(() => { sGood(); toast("任務完成！"); store.stars++; save(); if (window.Buddy) Buddy.add(1); }, 300);
+          newTask();
+          if (task) setTimeout(() => talk(`下一個：打${NUMW[task.need]}個${task.colr.name}的氣球`), 1200);
+        } else say(`${NUMW[task.got]}個`);
+      } else {
+        counted = false;
+        if (!told.color) { told.color = true; talk(`要打${task.colr.name}的氣球喔`); }
+      }
+    } else if (Lv.numbers) {
+      say(NUMW[nextNum]);
+      nextNum++;
+    } else say(NUMW[Math.min(hits, 20)]);
+  }
+  if (counted) { good++; if (window.Buddy && Buddy.missionStep) Buddy.missionStep(1); }
+  renderBar();
+}
+
+/* ===== 每一格 ===== */
+function step(dt, now) {
+  const Lv = lv();
+  if (Lv.move) for (const b of balloons) b.u += (b.row % 2 ? -1 : 1) * Lv.move * (1 + b.row * 0.25) * dt;
+  for (const b of balloons) b.shake = Math.max(0, b.shake - dt);
+  gun.kick = Math.max(0, gun.kick - dt * 6);
+  for (const s of shots) { s.t += dt / s.dur; if (s.t >= 1) land(s, now); }
+  shots = shots.filter(s => s.t < 1);
+  for (const d of drops) { d.vy += 900 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.rot += d.vr * dt; }
+  drops = drops.filter(d => d.y < H + 30);
+  pops = pops.filter(p => (p.t += dt) < 0.45);
+  flyers = flyers.filter(f => (f.t += dt) < 1.6);
+  const left = balloons.filter(b => b.alive);
+  const noTargets = !left.length || (Lv.numbers && nextNum > Lv.n) || (Lv.task && !task);
+  if (!ending && !shots.length && (corks <= 0 || noTargets)) endRound();
+}
+
+/* ===== 畫面 ===== */
+function drawStall(g, w, h, now, bd, counterTop) {
+  // 遮雨棚：紅白條紋＋波浪邊
+  const aw = bd.y - 4, n = Math.max(6, Math.round(w / 60)), sw = w / n;
+  for (let i = 0; i < n; i++) {
+    g.fillStyle = i % 2 ? "#fff" : "#ff5a5a";
+    g.fillRect(i * sw, 0, sw + 1, aw * 0.7);
+    g.beginPath(); g.arc(i * sw + sw / 2, aw * 0.7, sw / 2, 0, Math.PI); g.fill();
+  }
+  g.strokeStyle = L; g.lineWidth = 3;
+  g.beginPath();
+  for (let i = 0; i < n; i++) g.arc(i * sw + sw / 2, aw * 0.7, sw / 2, Math.PI, 0, true);
+  g.stroke();
+  // 氣球牆：深藍色木板
+  g.fillStyle = "#24346a";
+  roundRect(g, bd.x, bd.y, bd.w, bd.h, 16); g.fill();
+  g.save();
+  roundRect(g, bd.x, bd.y, bd.w, bd.h, 16); g.clip();
+  g.strokeStyle = "rgba(255,255,255,.06)"; g.lineWidth = 2;
+  for (let x = bd.x + 40; x < bd.x + bd.w; x += 40) { g.beginPath(); g.moveTo(x, bd.y); g.lineTo(x, bd.y + bd.h); g.stroke(); }
+  g.restore();
+  // 一串小燈泡
+  const lights = Math.max(6, Math.round(w / 46));
+  g.strokeStyle = L; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(0, bd.y + 6);
+  for (let i = 0; i <= lights; i++) g.lineTo(i * w / lights, bd.y + 6 + (i % 2 ? 8 : 0));
+  g.stroke();
+  const lc = ["#ffd93d", "#ff8fb8", "#5ad1f5", "#a3e048"];
+  for (let i = 1; i < lights; i++) {
+    const on = Math.sin(now / 300 + i * 1.7) > -0.3;
+    g.fillStyle = lc[i % 4];
+    g.globalAlpha = on ? 1 : 0.45;
+    g.beginPath(); g.arc(i * w / lights, bd.y + 6 + (i % 2 ? 8 : 0) + 6, 6, 0, TAU); g.fill();
+    g.globalAlpha = 1;
+  }
+  // 櫃台
+  g.fillStyle = "#e9bd85";
+  roundRect(g, 0, counterTop, w, h - counterTop, 18); g.fill();
+  g.fillStyle = "#d9a066";
+  g.fillRect(0, counterTop, w, Math.min(14, (h - counterTop) * 0.15));
+  g.strokeStyle = L; g.lineWidth = 3;
+  roundRect(g, 0, counterTop, w, h - counterTop, 18); g.stroke();
+  // 櫃台兩邊放幾個獎品裝飾
+  const ps = Math.min(44, (h - counterTop) * 0.45);
+  g.font = `${ps}px ${getComputedStyle(document.body).getPropertyValue("--emoji")}`;
+  g.textAlign = "center"; g.textBaseline = "middle";
+  g.fillText("🧸", w * 0.1, counterTop + (h - counterTop) * 0.55);
+  g.fillText("🦖", w * 0.9, counterTop + (h - counterTop) * 0.55);
+}
+function draw(now) {
+  const g = ctx;
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  g.clearRect(0, 0, W, H);
+  const counterTop = board.y + board.h + 4;
+  drawStall(g, W, H, now, board, counterTop);
+  g.save();
+  roundRect(g, board.x, board.y, board.w, board.h, 16); g.clip();
+  for (const b of balloons) if (b.alive) { const [x, y] = balloonPos(b, now); drawBalloon(g, b, x, y, R, now); }
+  // 破掉的氣球：碎片和一圈
+  for (const p of pops) {
+    const k = p.t / 0.45;
+    g.globalAlpha = 1 - k;
+    g.strokeStyle = "#fff"; g.lineWidth = 4;
+    g.beginPath(); g.arc(p.x, p.y, R * (0.6 + k * 1.2), 0, TAU); g.stroke();
+    g.fillStyle = p.c;
+    for (let i = 0; i < 8; i++) {
+      const a = i * TAU / 8 + 0.3, d = R * (0.4 + k * 1.6);
+      g.beginPath(); g.moveTo(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d);
+      g.lineTo(p.x + Math.cos(a + 0.2) * (d + R * 0.35), p.y + Math.sin(a + 0.2) * (d + R * 0.35));
+      g.lineTo(p.x + Math.cos(a - 0.15) * (d + R * 0.25), p.y + Math.sin(a - 0.15) * (d + R * 0.25));
+      g.fill();
+    }
+    g.globalAlpha = 1;
+  }
+  g.restore();
+  // 咕咕飛走
+  for (const f of flyers) {
+    g.globalAlpha = Math.min(1, (1.6 - f.t) / 0.4);
+    drawChick(g, f.x + Math.sin(f.t * 8) * R * 0.3, f.y - f.t * R * 2.2, R * 1.4);
+    g.globalAlpha = 1;
+  }
+  // 瞄準線
+  if (aimPt) {
+    const [mx, my] = muzzle();
+    g.save();
+    g.strokeStyle = "rgba(255,255,255,.8)"; g.lineWidth = 3; g.setLineDash([8, 10]);
+    g.beginPath(); g.moveTo(mx, my); g.lineTo(aimPt[0], aimPt[1]); g.stroke();
+    g.setLineDash([]);
+    g.strokeStyle = "#ff4d4d"; g.lineWidth = 4;
+    const cr = R * 0.55;
+    g.beginPath(); g.arc(aimPt[0], aimPt[1], cr, 0, TAU); g.stroke();
+    g.beginPath(); g.moveTo(aimPt[0] - cr * 1.5, aimPt[1]); g.lineTo(aimPt[0] - cr * 0.5, aimPt[1]); g.moveTo(aimPt[0] + cr * 0.5, aimPt[1]); g.lineTo(aimPt[0] + cr * 1.5, aimPt[1]);
+    g.moveTo(aimPt[0], aimPt[1] - cr * 1.5); g.lineTo(aimPt[0], aimPt[1] - cr * 0.5); g.moveTo(aimPt[0], aimPt[1] + cr * 0.5); g.lineTo(aimPt[0], aimPt[1] + cr * 1.5); g.stroke();
+    g.restore();
+  }
+  // 飛行中的軟木塞（越飛越小，看起來在往前飛）
+  for (const s of shots) {
+    const k = Math.min(1, s.t);
+    drawCork(g, s.x0 + (s.x1 - s.x0) * k, s.y0 + (s.y1 - s.y0) * k, gun.len * 0.07 * (1 - k * 0.45), gun.angle + k * 6);
+  }
+  for (const d of drops) drawCork(g, d.x, d.y, gun.len * 0.05, d.rot);
+  drawGun(g, gun.x, gun.y, gun.angle, gun.len, gun.kick, corks > 0 && !shots.length);
+}
+function loop(now) {
+  if (!playing) return;
+  const dt = Math.min(0.05, (now - (lastT || now)) / 1000);
+  lastT = now;
+  step(dt, now);
+  draw(now);
+  requestAnimationFrame(loop);
+}
+
+/* ===== 一回合結束 ===== */
+function endRound() {
+  if (ending) return;
+  ending = true;
+  aimPt = null; aimPtr = null;
+  setTimeout(() => {
+    playing = false;
+    const Lv = lv();
+    const total = Lv.numbers ? Lv.n : Lv.corks;
+    const stars = Math.ceil(hits / 2) + golds;
+    store.stars += stars;
+    if (stars && window.Buddy) Buddy.add(stars);
+    const prev = store.best[store.level] || 0;
+    if (good > prev) store.best[store.level] = good;
+    let up = false;
+    if (good >= Math.ceil(total * 0.8) && store.level < LEVELS.length) { store.level++; up = true; }
+    save();
+    showResult(prev, up);
+  }, 700);
+}
+function showResult(prev, up) {
+  $("resTitle").textContent = hits ? `打破 ${hits} 個！` : "下次再加油！";
+  const box = $("caught");
+  box.innerHTML = "";
+  popped.forEach(b => box.appendChild(el("div", "f", `<svg viewBox="0 0 28 40">${balloonSvg(b.col.c, b.num)}</svg>`)));
+  const unit = lv().task ? "個對的顏色" : "個";
+  $("resBest").textContent = (good > prev && good > 0 ? "新紀錄！" : `最佳紀錄：${Math.max(prev, good)} ${unit}`) + (up ? `　下次換難度 ${store.level}` : "");
+  $("prizeBox").hidden = true;
+  $("resRow").hidden = !!hits;
+  $("result").hidden = false;
+  sGood();
+  // 一個一個數給小朋友聽
+  const items = [...box.children];
+  items.forEach((d, i) => setTimeout(() => {
+    items.forEach(x => x.classList.remove("lit"));
+    d.classList.add("lit");
+    d.appendChild(el("b", null, String(i + 1)));
+    sCount(i);
+    say(NUMW[Math.min(i + 1, 20)]);
+  }, 700 + i * 550));
+  setTimeout(() => {
+    items.forEach(x => x.classList.remove("lit"));
+    if (!hits) { say("沒關係，再試一次"); return; }
+    say(`你打破${NUMW[Math.min(hits, 20)]}個氣球！選一個獎品吧`);
+    for (let i = 0; i < 5; i++) setTimeout(() => burst(rnd(60, innerWidth - 60), rnd(80, innerHeight / 2), 22), i * 160);
+    showPrizes();
+  }, 900 + items.length * 550);
+}
+/* 夜市獎品架：挑一張貼紙（盡量給還沒有的） */
+function showPrizes() {
+  const fresh = shuffle(STICKERS.filter(s => !store.stickers[s.id])), owned = shuffle(STICKERS.filter(s => store.stickers[s.id]));
+  const three = fresh.slice(0, 3).concat(owned).slice(0, 3);
+  const shelf = $("shelf");
+  shelf.innerHTML = "";
+  let chosen = false;
+  for (const s of shuffle(three)) {
+    const b = el("button", "prize", s.e);
+    b.setAttribute("aria-label", s.name);
+    b.addEventListener("click", () => {
+      if (chosen) return;
+      chosen = true;
+      store.stickers[s.id] = (store.stickers[s.id] || 0) + 1;
+      save();
+      sGood();
+      [...shelf.children].forEach(x => x.classList.add(x === b ? "picked" : "gone"));
+      const r = b.getBoundingClientRect();
+      burst(r.left + r.width / 2, r.top + r.height / 2, 24);
+      say(`你選了${s.name}！收進貼紙簿了`);
+      $("resRow").hidden = false;
+    });
+    shelf.appendChild(b);
+  }
+  $("prizeBox").hidden = false;
+}
+$("bReplay").addEventListener("click", () => { $("result").hidden = true; sTap(); startGame(); });
+$("bBack").addEventListener("click", () => { $("result").hidden = true; sTap(); goHome(); });
+
+/* ===== 首頁 ===== */
+function renderHome() {
+  const box = $("levels");
+  box.innerHTML = "";
+  for (const l of LEVELS) {
+    const unit = l.task ? "個對的顏色" : "個";
+    const b = el("button", "level" + (l.no === store.level ? " cur" : ""),
+      `<span class="no" style="background:${l.color}">${l.no}</span><span><b>${l.name}</b><small>${l.desc}${store.best[l.no] ? `<br>最佳紀錄 ${store.best[l.no]} ${unit}` : ""}</small></span>`);
+    b.setAttribute("aria-label", `難度${l.no} ${l.name}`);
+    b.addEventListener("click", () => { store.level = l.no; save(); sTap(); startGame(); });
+    box.appendChild(b);
+  }
+  const st = $("stickers");
+  st.innerHTML = "";
+  let have = 0;
+  STICKERS.forEach((s, i) => {
+    const n = store.stickers[s.id] || 0;
+    if (n) have++;
+    const d = el("div", "sticker " + (n ? "have" : "none"), n ? s.e : "?");
+    if (n) { d.style.setProperty("--tilt", `${(i % 5 - 2) * 3}deg`); d.title = s.name; if (n > 1) d.appendChild(el("b", null, `×${n}`)); }
+    st.appendChild(d);
+  });
+  $("albumCount").textContent = `${have} / ${STICKERS.length}`;
+  drawHomeArt(performance.now());
+}
+function drawHomeArt(now) {      // 首頁的小插圖：射氣球攤
+  const c = $("homeArt"), g = c.getContext("2d");
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, c.width, c.height);
+  const bd = { x: 10, y: 60, w: 700, h: 200 };
+  drawStall(g, c.width, c.height, 0, bd, 264);
+  const cols = [COLORS[0], COLORS[1], GOLD, COLORS[3], COLORS[4], COLORS[2], COLORS[5]];
+  cols.forEach((col, i) => drawBalloon(g, { col, shake: 0, gold: col === GOLD, num: 0, chick: false }, 80 + i * 94, 130 + (i % 2) * 28, 34, 0));
+  drawGun(g, 360, 330, -1.25, 170, 0, true);
+}
+
+/* ===== 開始、回首頁 ===== */
+function startGame() {
+  audio();
+  makeChick();                // 咕咕可能剛換了衣服
+  $("home").hidden = true;
+  $("game").hidden = false;
+  gun = null;
+  setTimeout(() => {          // 等畫面排好版再算氣球牆
+    newRound();
+    lastT = 0;
+    requestAnimationFrame(loop);
+  }, 0);
+}
+function goHome() {
+  playing = false;
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  $("game").hidden = true;
+  $("home").hidden = false;
+  renderHome();
+}
+
+/* ===== 特效 ===== */
+const fx = $("fx"), fctx = fx.getContext("2d");
+let bits = [], running = false;
+function burst(x, y, n, color) {
+  const cols = color ? [color, color, "#fff"] : ["#ff4d4d", "#ffd93d", "#2bb673", "#3a7bff", "#a066e8", "#ff8fb8"];
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * TAU, v = 3 + Math.random() * 5;
+    bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 2, life: 40, c: cols[i % cols.length], s: 4 + Math.random() * 5 });
+  }
+  if (!running) { running = true; requestAnimationFrame(fxStep); }
+}
+function fxStep() {
+  const d = window.devicePixelRatio || 1;
+  if (fx.width !== innerWidth * d) { fx.width = innerWidth * d; fx.height = innerHeight * d; }
+  fctx.setTransform(d, 0, 0, d, 0, 0);
+  fctx.clearRect(0, 0, innerWidth, innerHeight);
+  bits = bits.filter(b => b.life-- > 0);
+  for (const b of bits) {
+    b.vy += 0.18; b.x += b.vx; b.y += b.vy;
+    fctx.globalAlpha = Math.min(1, b.life / 12);
+    fctx.fillStyle = b.c;
+    fctx.beginPath(); fctx.arc(b.x, b.y, b.s, 0, TAU); fctx.fill();
+  }
+  fctx.globalAlpha = 1;
+  if (bits.length) requestAnimationFrame(fxStep); else { running = false; fctx.clearRect(0, 0, innerWidth, innerHeight); }
+}
+
+/* ===== 按鈕 ===== */
+const VOICE_ON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>`;
+const VOICE_OFF = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M16 9l5 6M21 9l-5 6"/></svg>`;
+const MUSIC = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5" fill="currentColor"/><circle cx="17.5" cy="16" r="2.5" fill="currentColor"/></svg>`;
+function renderToggles() {
+  $("bVoice").innerHTML = store.voice ? VOICE_ON : VOICE_OFF;
+  $("bVoice").classList.toggle("on", store.voice);
+  $("bMusic").innerHTML = MUSIC;
+  $("bMusic").classList.toggle("on", store.music);
+}
+$("bVoice").addEventListener("click", () => {
+  store.voice = !store.voice; renderToggles(); save(); audio();
+  if (store.voice) say("我會說話囉"); else if ("speechSynthesis" in window) speechSynthesis.cancel();
+});
+$("bMusic").addEventListener("click", () => { audio(); store.music = !store.music; renderToggles(); save(); setMusic(store.music); });
+$("bStart").addEventListener("click", () => { sTap(); startGame(); });
+$("bHome").addEventListener("click", () => { sTap(); goHome(); });
+$("bAgain").addEventListener("click", () => { sTap(); say(speech); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") save(); else lastT = 0; });
+document.addEventListener("pointerdown", function once() { if (store.music) setMusic(true); }, { once: true });
+if ("speechSynthesis" in window) speechSynthesis.getVoices();
+$("countIcon").innerHTML = balloonSvg("#ff4d4d");
+renderToggles();
+renderHome();
+makeChick();
+/* ===== 從小雞城市來的任務 ===== */
+if (window.Buddy && Buddy.mission) Buddy.missionIntro(`打破 ${Buddy.mission.goal} 個氣球`, startGame);
+</script>
+</body>
+</html>
